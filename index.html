@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruang Naik Mood</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,650;1,9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0D0620;
+    --night:#1B1035;
+    --night-2:#2A1854;
+    --cream:#FFF3E0;
+    --amber:#FFB84D;
+    --coral:#FF6F91;
+    --mint:#4ECDC4;
+    --mood-a: var(--night);
+    --mood-b: var(--night-2);
+    --mood-glow: var(--amber);
+    --transition-slow: 1.4s cubic-bezier(.4,0,.2,1);
+  }
+
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{
+    margin:0;
+    background: var(--ink);
+    color: var(--cream);
+    font-family:'Plus Jakarta Sans', sans-serif;
+    overflow-x:hidden;
+    transition: background var(--transition-slow);
+  }
+
+  canvas#bg{
+    position:fixed; inset:0; width:100%; height:100%;
+    z-index:0; pointer-events:none;
+  }
+
+  .wrap{ position:relative; z-index:1; }
+
+  h1,h2,h3{ font-family:'Fraunces', serif; margin:0; font-weight:650; letter-spacing:-0.01em; }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem; letter-spacing:0.14em; text-transform:uppercase;
+    color: var(--mood-glow); opacity:0.85;
+  }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    min-height:100svh;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding: 6vh 6vw; gap:2rem;
+  }
+  .sun{
+    position:relative; width:min(46vw,260px); height:min(46vw,260px);
+    border-radius:50%;
+    background: radial-gradient(circle at 50% 50%, var(--mood-glow), transparent 70%);
+    filter: blur(1px);
+    box-shadow: 0 0 90px 20px color-mix(in srgb, var(--mood-glow) 55%, transparent);
+    transition: background var(--transition-slow), box-shadow var(--transition-slow);
+  }
+  .sun::before, .sun::after{
+    content:''; position:absolute; inset:-40%;
+    border-radius:50%;
+    background: conic-gradient(from 0deg, transparent 0 10deg, color-mix(in srgb, var(--mood-glow) 40%, transparent) 12deg 14deg, transparent 16deg 30deg);
+    animation: spin 26s linear infinite;
+    opacity:0.7;
+  }
+  .sun::after{ animation-duration:38s; animation-direction:reverse; opacity:0.4; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  .hero h1{ font-size:clamp(2.1rem, 5vw, 3.6rem); max-width:16ch; }
+  .hero p.lede{ max-width:46ch; color: color-mix(in srgb, var(--cream) 78%, transparent); font-size:1.05rem; line-height:1.6; }
+
+  .cta{
+    font-family:'JetBrains Mono', monospace; font-size:0.85rem; letter-spacing:0.04em;
+    background:none; border:1px solid color-mix(in srgb, var(--cream) 35%, transparent);
+    color: var(--cream); padding:0.85rem 1.6rem; border-radius:999px; cursor:pointer;
+    transition: border-color .3s, background .3s, transform .2s;
+  }
+  .cta:hover{ border-color: var(--mood-glow); background: color-mix(in srgb, var(--mood-glow) 12%, transparent); transform:translateY(-2px); }
+  .cta:focus-visible, button:focus-visible, a:focus-visible{ outline:2px solid var(--mint); outline-offset:3px; }
+
+  /* ---------- MOOD PICKER ---------- */
+  section{ padding: 8vh 6vw; max-width:1080px; margin:0 auto; position:relative; }
+  .section-head{ margin-bottom:2.4rem; display:flex; flex-direction:column; gap:0.6rem; }
+  .section-head h2{ font-size:clamp(1.5rem,3vw,2.2rem); }
+
+  .mood-grid{
+    display:grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap:1rem;
+  }
+  .mood-card{
+    text-align:left; border-radius:20px; padding:1.4rem;
+    border:1px solid color-mix(in srgb, var(--cream) 14%, transparent);
+    background: color-mix(in srgb, var(--night-2) 55%, transparent);
+    color:inherit; cursor:pointer; font-family:inherit;
+    transition: transform .25s, border-color .25s, background .25s;
+    display:flex; flex-direction:column; gap:0.7rem;
+  }
+  .mood-card:hover{ transform:translateY(-4px); border-color: var(--card-accent, var(--mood-glow)); }
+  .mood-card.active{
+    border-color: var(--card-accent, var(--mood-glow));
+    background: color-mix(in srgb, var(--card-accent, var(--mood-glow)) 16%, var(--night-2));
+  }
+  .mood-card .glyph{ font-size:1.6rem; }
+  .mood-card .name{ font-family:'Fraunces', serif; font-weight:650; font-size:1.15rem; }
+  .mood-card .desc{ font-size:0.85rem; color: color-mix(in srgb, var(--cream) 70%, transparent); line-height:1.45; }
+
+  /* ---------- STAGE ---------- */
+  #stage{
+    border-radius:28px;
+    padding:clamp(1.6rem,4vw,3rem);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--mood-a) 88%, black), color-mix(in srgb, var(--mood-b) 80%, black));
+    border:1px solid color-mix(in srgb, var(--mood-glow) 30%, transparent);
+    transition: background var(--transition-slow), border-color var(--transition-slow);
+    scroll-margin-top: 2rem;
+  }
+  #stage .stage-label{ display:flex; align-items:center; gap:0.6rem; margin-bottom:1rem; }
+  #stage .stage-label .dot{ width:8px; height:8px; border-radius:50%; background:var(--mood-glow); }
+  #stage h3{ font-size:clamp(1.4rem,3vw,2rem); margin-bottom:0.4rem; }
+  #stage .quote{
+    font-family:'Fraunces', serif; font-style:italic; font-weight:500;
+    font-size:1.15rem; line-height:1.55; max-width:52ch;
+    color: color-mix(in srgb, var(--cream) 92%, transparent);
+    margin: 1.2rem 0 1.6rem;
+  }
+  .player-frame{
+    border-radius:16px; overflow:hidden;
+    border:1px solid color-mix(in srgb, var(--cream) 16%, transparent);
+    background: rgba(0,0,0,0.25);
+  }
+  .player-frame iframe{ display:block; width:100%; border:0; }
+  .stage-empty{ color: color-mix(in srgb, var(--cream) 55%, transparent); font-size:0.95rem; }
+
+  /* ---------- BREATHING ---------- */
+  .breathe-wrap{ display:flex; flex-direction:column; align-items:center; gap:1.4rem; text-align:center; }
+  .breathe-ring{
+    width:150px; height:150px; border-radius:50%;
+    border:2px solid color-mix(in srgb, var(--mood-glow) 60%, transparent);
+    background: radial-gradient(circle, color-mix(in srgb, var(--mood-glow) 30%, transparent), transparent 70%);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'JetBrains Mono', monospace; font-size:0.8rem; letter-spacing:0.06em;
+    transform:scale(1); transition: background var(--transition-slow), border-color var(--transition-slow);
+  }
+  .breathe-ring.running{ animation: breathe 8s ease-in-out infinite; }
+  @keyframes breathe{
+    0%{ transform:scale(0.72); }
+    35%{ transform:scale(1); }
+    50%{ transform:scale(1); }
+    85%{ transform:scale(0.72); }
+    100%{ transform:scale(0.72); }
+  }
+
+  footer{ text-align:center; padding:6vh 6vw 8vh; font-size:0.8rem; color: color-mix(in srgb, var(--cream) 55%, transparent); }
+  footer a{ color: var(--mood-glow); text-decoration:none; }
+
+  @media (prefers-reduced-motion: reduce){
+    .sun::before, .sun::after, .breathe-ring.running{ animation:none !important; }
+    *{ transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="eyebrow">Ruang naik mood</span>
+    <div class="sun" id="sun"></div>
+    <h1>Rasamu hari ini, mau dibawa naik dulu nggak?</h1>
+    <p class="lede">Pilih rasa yang paling kena, biar suasananya ikut berubah dan lagu yang pas langsung nyala.</p>
+    <button class="cta" id="scrollDown">Pilih rasa sekarang ↓</button>
+  </header>
+
+  <section id="picker">
+    <div class="section-head">
+      <span class="eyebrow">Langkah 1</span>
+      <h2>Lagi ngerasa gimana?</h2>
+    </div>
+    <div class="mood-grid" id="moodGrid"></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <span class="eyebrow">Langkah 2</span>
+      <h2>Panggung mood-mu</h2>
+    </div>
+    <div id="stage">
+      <div class="stage-label"><span class="dot"></span><span class="eyebrow" id="stageEyebrow">Belum ada yang dipilih</span></div>
+      <h3 id="stageTitle">Sunyi dulu, nggak apa-apa</h3>
+      <p class="quote" id="stageQuote">Klik salah satu kartu di atas, dan tempat ini akan berubah warna serta memutar lagu yang cocok buat rasa itu.</p>
+      <div id="playerHolder" class="stage-empty">Pilih rasa dulu ya, playlist akan muncul di sini.</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <span class="eyebrow">Langkah 3 · opsional</span>
+      <h2>Tarik napas sebentar</h2>
+    </div>
+    <div class="breathe-wrap">
+      <div class="breathe-ring" id="breatheRing"><span id="breatheLabel">Mulai</span></div>
+      <button class="cta" id="breatheToggle">Mulai napas 4-4-4-4</button>
+    </div>
+  </section>
+
+  <footer>
+    Dibuat buat ditaruh di GitHub Pages. Playlist diputar lewat embed resmi Spotify. <br>
+    Kalau nggak lihat pemutar lagu, coba buka lewat browser (embed diblokir di beberapa in-app browser).
+  </footer>
+
+</div>
+
+<script>
+/* ---------------- MOOD DATA ---------------- */
+const moods = [
+  {
+    key:'lelah', glyph:'🌙', name:'Lelah', desc:'Capek, pengen rebahan tapi pikiran masih rame.',
+    a:'#1B1035', b:'#22315B', glow:'#4ECDC4',
+    title:'Nggak apa-apa buat pelan-pelan dulu',
+    quote:'Lelahmu bukan tanda kamu kurang berusaha, cuma tanda kamu perlu jeda sebentar sebelum lanjut lagi.',
+    playlist:'37i9dQZF1DX4WYpdgoIcn6'
+  },
+  {
+    key:'sedih', glyph:'🌧️', name:'Sedih', desc:'Ada yang mengganjal, rasanya berat di dada.',
+    a:'#1B1035', b:'#3B2354', glow:'#FF6F91',
+    title:'Perasaan ini boleh ada dulu',
+    quote:'Sedih itu bukan lawan yang harus buru-buru dikalahkan, dia cuma minta ditemani sebentar.',
+    playlist:'37i9dQZF1DX3rxVfibe1L0'
+  },
+  {
+    key:'bosan', glyph:'🌫️', name:'Bosan', desc:'Hari-hari kok gini-gini aja, pengen sesuatu yang beda.',
+    a:'#1B1035', b:'#2B3A4A', glow:'#4ECDC4',
+    title:'Waktunya goyang sedikit ritmenya',
+    quote:'Kadang yang dibutuhkan bukan hal besar, cuma satu lagu baru yang bikin kepala ikut manggut.',
+    playlist:'37i9dQZF1DX2Nc3B70tvx0'
+  },
+  {
+    key:'cemas', glyph:'🌬️', name:'Cemas', desc:'Pikiran ke mana-mana, susah fokus di satu hal.',
+    a:'#1B1035', b:'#2A2E5B', glow:'#8FD9D2',
+    title:'Satu tarikan napas dulu, baru lanjut',
+    quote:'Pikiran boleh rame, tapi napasmu boleh milih buat tetap pelan.',
+    playlist:'37i9dQZF1DX4fpCWaHOned'
+  },
+  {
+    key:'semangat', glyph:'☀️', name:'Pengen semangat', desc:'Udah lumayan, tinggal butuh dorongan buat gas.',
+    a:'#2A1854', b:'#4A2E1F', glow:'#FFB84D',
+    title:'Nyalain full, ayo tancap',
+    quote:'Modal semangat sekecil apapun tetap modal, tinggal dinyalain sampai penuh.',
+    playlist:'37i9dQZF1DX76Wlfdnj7AP'
+  },
+];
+
+const root = document.documentElement.style;
+const grid = document.getElementById('moodGrid');
+const stage = document.getElementById('stage');
+const stageEyebrow = document.getElementById('stageEyebrow');
+const stageTitle = document.getElementById('stageTitle');
+const stageQuote = document.getElementById('stageQuote');
+const playerHolder = document.getElementById('playerHolder');
+
+let currentGlow = '#FFB84D';
+
+moods.forEach(m=>{
+  const btn = document.createElement('button');
+  btn.className = 'mood-card';
+  btn.style.setProperty('--card-accent', m.glow);
+  btn.setAttribute('aria-pressed','false');
+  btn.innerHTML = `<span class="glyph">${m.glyph}</span><span class="name">${m.name}</span><span class="desc">${m.desc}</span>`;
+  btn.addEventListener('click', ()=> selectMood(m, btn));
+  grid.appendChild(btn);
+});
+
+function selectMood(m, btn){
+  document.querySelectorAll('.mood-card').forEach(c=>{ c.classList.remove('active'); c.setAttribute('aria-pressed','false'); });
+  btn.classList.add('active');
+  btn.setAttribute('aria-pressed','true');
+
+  root.setProperty('--mood-a', m.a);
+  root.setProperty('--mood-b', m.b);
+  root.setProperty('--mood-glow', m.glow);
+  currentGlow = m.glow;
+
+  stageEyebrow.textContent = 'Rasa saat ini · ' + m.name;
+  stageTitle.textContent = m.title;
+  stageQuote.textContent = m.quote;
+
+  playerHolder.className = 'player-frame';
+  playerHolder.innerHTML = `<iframe src="https://open.spotify.com/embed/playlist/${m.playlist}?utm_source=generator&theme=0" width="100%" height="352" frameborder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Playlist ${m.name}"></iframe>`;
+
+  stage.scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+document.getElementById('scrollDown').addEventListener('click', ()=>{
+  document.getElementById('picker').scrollIntoView({ behavior:'smooth' });
+});
+
+/* ---------------- BREATHING ---------------- */
+const ring = document.getElementById('breatheRing');
+const label = document.getElementById('breatheLabel');
+const toggleBtn = document.getElementById('breatheToggle');
+let breathing = false;
+let breatheInterval = null;
+
+const phases = ['Tarik napas', 'Tahan', 'Hembuskan', 'Tahan'];
+function cyclePhases(){
+  let i = 0;
+  label.textContent = phases[i];
+  breatheInterval = setInterval(()=>{
+    i = (i+1) % phases.length;
+    label.textContent = phases[i];
+  }, 2000);
+}
+
+toggleBtn.addEventListener('click', ()=>{
+  breathing = !breathing;
+  if(breathing){
+    ring.classList.add('running');
+    toggleBtn.textContent = 'Berhenti';
+    cyclePhases();
+  } else {
+    ring.classList.remove('running');
+    toggleBtn.textContent = 'Mulai napas 4-4-4-4';
+    clearInterval(breatheInterval);
+    label.textContent = 'Mulai';
+  }
+});
+
+/* ---------------- BACKGROUND PARTICLES ---------------- */
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+let particles = [];
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function resize(){
+  canvas.width = window.innerWidth * devicePixelRatio;
+  canvas.height = window.innerHeight * devicePixelRatio;
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+
+function hexToRgb(hex){
+  const v = hex.replace('#','');
+  const n = parseInt(v.length===3 ? v.split('').map(c=>c+c).join('') : v, 16);
+  return { r:(n>>16)&255, g:(n>>8)&255, b:n&255 };
+}
+
+function makeParticle(){
+  return {
+    x: Math.random()*window.innerWidth,
+    y: window.innerHeight + Math.random()*100,
+    r: 1 + Math.random()*2.4,
+    speed: 0.25 + Math.random()*0.6,
+    drift: (Math.random()-0.5)*0.3,
+    alpha: 0.1 + Math.random()*0.35,
+  };
+}
+for(let i=0;i<70;i++) particles.push(makeParticle());
+
+function draw(){
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  ctx.clearRect(0,0,window.innerWidth, window.innerHeight);
+  const {r,g,b} = hexToRgb(currentGlow);
+  particles.forEach(p=>{
+    p.y -= p.speed;
+    p.x += p.drift;
+    if(p.y < -10){ Object.assign(p, makeParticle(), { y: window.innerHeight + 10 }); }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(${r},${g},${b},${p.alpha})`;
+    ctx.fill();
+  });
+  if(!reduceMotion) requestAnimationFrame(draw);
+}
+draw();
+</script>
+
+</body>
+</html>
